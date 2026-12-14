@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment variables (NEVER push API keys)
+.env
+.env.local
+.env.*.local
+server/.env
+client/.env
+
+# Build outputs & local fallback uploads
+client/dist/
+client/build/
+server/public/uploads/*
+!server/public/uploads/.gitkeep
+
+# OS & Editor files
+.DS_Store
+Thumbs.db

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Truck, CheckCircle2, AlertOctagon, Clock, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Truck, CheckCircle2, AlertOctagon, Clock, ShieldAlert } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { formatINR } from '../utils/formatCurrency';
@@ -16,7 +16,7 @@ const STATUS_BADGE = {
     'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
 };
 
-export default function EscrowDashboard() {
+export default function EscrowDashboard({ onBackHome }) {
   const { refreshUser } = useAuth();
   const [tab, setTab] = useState('buying');
   const [orders, setOrders] = useState({ buying: [], selling: [] });
@@ -59,17 +59,27 @@ export default function EscrowDashboard() {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
+      {/* Back Arrow Navigation */}
+      <div className="mb-4">
+        <button
+          onClick={onBackHome}
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+          <span>Back to Marketplace</span>
+        </button>
+      </div>
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Escrow & Order Command Center
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Real-time vault tracking, courier proofs, and verified gold payouts.
+            Real-time vault tracking, courier proofs, and verified payouts.
           </p>
         </div>
 
-        {/* Animated Gold Tab Switcher */}
         <div className="flex p-1 rounded-xl bg-amber-100/60 dark:bg-slate-900 border border-amber-200/80 dark:border-slate-800 self-start sm:self-auto">
           {['buying', 'selling'].map((t) => (
             <button
@@ -176,7 +186,7 @@ export default function EscrowDashboard() {
                 <div className="pt-3 flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
-                    placeholder="Courier Tracking ID (optional)"
+                    placeholder="e.g., BD849201948"
                     value={trackingInputs[order._id] || ''}
                     onChange={(e) => setTrackingInputs({ ...trackingInputs, [order._id]: e.target.value })}
                     className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"

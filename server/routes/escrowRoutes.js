@@ -1,56 +1,91 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const Listing = require('../models/Listing');
 const EscrowOrder = require('../models/EscrowOrder');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 
-// POST /api/escrow/lock
+const round2 = (num) => Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+
+// POST /api/escrow/lock (Atomic Transaction)
 router.post('/lock', protect, async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
     const { listingId } = req.body;
-    const listing = await Listing.findById(listingId);
-
-    if (!listing || listing.status !== 'ACTIVE') {
-      return res.status(400).json({ message: 'Listing is no longer available' });
-    }
-    if (listing.seller.toString() === req.user.id) {
-      return res.status(400).json({ message: 'You cannot buy your own listing' });
+    if (!mongoose.Types.ObjectId.isValid(listingId)) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ message: 'Invalid listing ID.' });
     }
 
-    const buyer = await User.findById(req.user.id);
-    if (!buyer || buyer.demoWalletBalance < listing.price) {
-      return res.status(400).json({ message: 'Insufficient demo wallet balance' });
+    // Atomically claim the ACTIVE listing inside the transaction
+    const listing = await Listing.findOneAndUpdate(
+      { _id: listingId, status: 'ACTIVE', seller: { $ne: req.user.id } },
+      { $set: { status: 'RESERVED' } },
+      { new: true, session }
+    );
+
+    if (!listing) {
+      await session.abortTransaction();
+      session.endSession();
+      return res
+        .status(400)
+        .json({ message: 'Listing is unavailable or belongs to your own account.' });
     }
 
-    const platformFee = Math.round(listing.price * 0.04);
-    const sellerPayout = listing.price - platformFee;
+    const amount = round2(listing.price);
+    const platformFee = round2(amount * 0.04);
+    const sellerPayout = round2(amount - platformFee);
 
-    buyer.demoWalletBalance -= listing.price;
-    await buyer.save();
+    // Atomically deduct balance only if buyer has sufficient funds
+    const buyer = await User.findOneAndUpdate(
+      { _id: req.user.id, demoWalletBalance: { $gte: amount } },
+      { $inc: { demoWalletBalance: -amount } },
+      { new: true, session }
+    );
 
-    listing.status = 'RESERVED';
-    await listing.save();
+    if (!buyer) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ message: 'Insufficient Escrow Vault balance.' });
+    }
 
-    const order = await EscrowOrder.create({
-      listing: listing._id,
-      buyer: req.user.id,
-      seller: listing.seller,
-      amount: listing.price,
-      platformFee,
-      sellerPayout,
-      razorpayPaymentId: `escrow_txn_${Date.now()}`,
-      escrowStatus: 'HELD_IN_ESCROW',
-      timeline: [
+    // Normalize decimal precision on buyer balance
+    buyer.demoWalletBalance = round2(buyer.demoWalletBalance);
+    await buyer.save({ session });
+
+    const [order] = await EscrowOrder.create(
+      [
         {
-          status: 'HELD_IN_ESCROW',
-          note: `₹${listing.price.toLocaleString()} locked safely in VeriGear Escrow.`,
+          listing: listing._id,
+          buyer: req.user.id,
+          seller: listing.seller,
+          amount,
+          platformFee,
+          sellerPayout,
+          razorpayPaymentId: `escrow_txn_${Date.now()}`,
+          escrowStatus: 'HELD_IN_ESCROW',
+          timeline: [
+            {
+              status: 'HELD_IN_ESCROW',
+              note: `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} locked safely in VeriGear Escrow.`,
+            },
+          ],
         },
       ],
-    });
+      { session }
+    );
+
+    await session.commitTransaction();
+    session.endSession();
 
     res.status(201).json(order);
   } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
     res.status(500).json({ message: err.message });
   }
 });
@@ -58,20 +93,40 @@ router.post('/lock', protect, async (req, res) => {
 // PATCH /api/escrow/:orderId/ship
 router.patch('/:orderId/ship', protect, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.orderId)) {
+      return res.status(400).json({ message: 'Invalid order ID.' });
+    }
+
     const { trackingId, courierName } = req.body;
-    const order = await EscrowOrder.findById(req.params.orderId);
+    const sanitizedTracking = String(trackingId || '').trim().slice(0, 60);
+    const sanitizedCourier = String(courierName || 'BlueDart').trim().slice(0, 40);
 
-    if (!order || order.seller.toString() !== req.user.id) {
-      return res.status(403).json({ message: 'Only the seller can update shipping' });
-    }
-    if (order.escrowStatus !== 'HELD_IN_ESCROW') {
-      return res.status(400).json({ message: 'Order must be HELD_IN_ESCROW to ship' });
-    }
+    const order = await EscrowOrder.findOneAndUpdate(
+      {
+        _id: req.params.orderId,
+        seller: req.user.id,
+        escrowStatus: 'HELD_IN_ESCROW',
+      },
+      {
+        $set: {
+          trackingId: `${sanitizedCourier}: ${sanitizedTracking}`,
+          escrowStatus: 'SHIPPED',
+        },
+        $push: {
+          timeline: {
+            status: 'SHIPPED',
+            note: `Shipped via ${sanitizedCourier}: ${sanitizedTracking}`,
+          },
+        },
+      },
+      { new: true }
+    );
 
-    order.trackingId = `${courierName || 'BlueDart'}: ${trackingId}`;
-    order.escrowStatus = 'SHIPPED';
-    order.timeline.push({ status: 'SHIPPED', note: `Shipped via ${order.trackingId}` });
-    await order.save();
+    if (!order) {
+      return res
+        .status(400)
+        .json({ message: 'Order not found, unauthorized, or already shipped.' });
+    }
 
     res.json(order);
   } catch (err) {
@@ -79,32 +134,61 @@ router.patch('/:orderId/ship', protect, async (req, res) => {
   }
 });
 
-// PATCH /api/escrow/:orderId/release
+// PATCH /api/escrow/:orderId/release (Atomic Transaction)
 router.patch('/:orderId/release', protect, async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
-    const order = await EscrowOrder.findById(req.params.orderId);
-
-    if (!order || order.buyer.toString() !== req.user.id) {
-      return res.status(403).json({ message: 'Only the buyer can release escrow funds' });
-    }
-    if (order.escrowStatus !== 'SHIPPED') {
-      return res.status(400).json({ message: 'Order must be shipped before releasing funds' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.orderId)) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ message: 'Invalid order ID.' });
     }
 
-    await User.findByIdAndUpdate(order.seller, {
-      $inc: { demoWalletBalance: order.sellerPayout, 'sellerProfile.totalSales': 1 },
-    });
-    await Listing.findByIdAndUpdate(order.listing, { status: 'SOLD' });
+    // Atomically transition SHIPPED -> RELEASED so funds cannot be released twice
+    const order = await EscrowOrder.findOneAndUpdate(
+      {
+        _id: req.params.orderId,
+        buyer: req.user.id,
+        escrowStatus: 'SHIPPED',
+      },
+      {
+        $set: { escrowStatus: 'RELEASED' },
+      },
+      { new: true, session }
+    );
 
-    order.escrowStatus = 'RELEASED';
+    if (!order) {
+      await session.abortTransaction();
+      session.endSession();
+      return res
+        .status(400)
+        .json({ message: 'Order must be in SHIPPED state and belong to you.' });
+    }
+
     order.timeline.push({
       status: 'RELEASED',
-      note: `Buyer verified condition. ₹${order.sellerPayout.toLocaleString()} released to seller.`,
+      note: `Buyer verified condition. ₹${order.sellerPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })} released to seller.`,
     });
-    await order.save();
+    await order.save({ session });
+
+    const seller = await User.findById(order.seller).session(session);
+    if (seller) {
+      seller.demoWalletBalance = round2(seller.demoWalletBalance + order.sellerPayout);
+      seller.sellerProfile.totalSales += 1;
+      await seller.save({ session });
+    }
+
+    await Listing.findByIdAndUpdate(order.listing, { status: 'SOLD' }, { session });
+
+    await session.commitTransaction();
+    session.endSession();
 
     res.json(order);
   } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
     res.status(500).json({ message: err.message });
   }
 });
@@ -112,16 +196,35 @@ router.patch('/:orderId/release', protect, async (req, res) => {
 // PATCH /api/escrow/:orderId/dispute
 router.patch('/:orderId/dispute', protect, async (req, res) => {
   try {
-    const { reason } = req.body;
-    const order = await EscrowOrder.findById(req.params.orderId);
-
-    if (!order || order.buyer.toString() !== req.user.id) {
-      return res.status(403).json({ message: 'Only the buyer can raise a dispute' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.orderId)) {
+      return res.status(400).json({ message: 'Invalid order ID.' });
     }
 
-    order.escrowStatus = 'DISPUTED';
-    order.timeline.push({ status: 'DISPUTED', note: `Escrow frozen: ${reason}` });
-    await order.save();
+    const reason = String(req.body.reason || '').trim().slice(0, 300);
+    if (!reason) {
+      return res.status(400).json({ message: 'Dispute reason is required.' });
+    }
+
+    const order = await EscrowOrder.findOneAndUpdate(
+      {
+        _id: req.params.orderId,
+        buyer: req.user.id,
+        escrowStatus: 'SHIPPED',
+      },
+      {
+        $set: { escrowStatus: 'DISPUTED' },
+        $push: {
+          timeline: { status: 'DISPUTED', note: `Escrow frozen: ${reason}` },
+        },
+      },
+      { new: true }
+    );
+
+    if (!order) {
+      return res
+        .status(400)
+        .json({ message: 'Only shipped orders belonging to you can be disputed.' });
+    }
 
     res.json(order);
   } catch (err) {

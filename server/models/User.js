@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema(
     password: { type: String, default: '' },
     googleId: { type: String, default: '' },
     avatar: { type: String, default: '' },
-    demoWalletBalance: { type: Number, default: 100000 },
+    demoWalletBalance: { type: Number, default: 0, min: 0 },
     sellerProfile: {
       isVerifiedSeller: { type: Boolean, default: false },
       upiId: { type: String, default: '' },

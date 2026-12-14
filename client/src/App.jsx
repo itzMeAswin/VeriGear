@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldCheck, Sparkles, Search, Lock, CheckCircle2, SlidersHorizontal } from 'lucide-react';
+import { ShieldCheck, Search, Lock, CheckCircle2, SlidersHorizontal } from 'lucide-react';
 import api from './api/axios';
+import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import AuthModal from './components/AuthModal';
 import PassportModal from './components/PassportModal';
 import CreateListingModal from './components/CreateListingModal';
 import EscrowDashboard from './components/EscrowDashboard';
 import WalletModal from './components/WalletModal';
+import ProfileModal from './components/ProfileModal';
+import ConfirmSignOutModal from './components/ConfirmSignOutModal';
+import Footer from './components/Footer';
 import { formatINR } from './utils/formatCurrency';
 
 const CATEGORIES = ['All', 'Smartphones', 'Laptops', 'Cameras & Lenses', 'Audio & Gaming'];
@@ -21,6 +25,7 @@ const GRADE_STYLES = {
 };
 
 export default function App() {
+  const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('market');
   const [listings, setListings] = useState([]);
   const [category, setCategory] = useState('All');
@@ -32,6 +37,8 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
 
   const fetchListings = async () => {
     setLoading(true);
@@ -53,6 +60,12 @@ export default function App() {
       item.modelName?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const handleConfirmLogout = () => {
+    logout();
+    setShowSignOutConfirm(false);
+    setActiveTab('market');
+  };
+
   return (
     <div className="min-h-screen bg-[#faf9f6] dark:bg-[#08090d] text-slate-900 dark:text-slate-100 transition-colors duration-300 flex flex-col">
       <Navbar
@@ -61,14 +74,16 @@ export default function App() {
         onOpenAuth={() => setShowAuth(true)}
         onOpenCreate={() => setShowCreate(true)}
         onOpenWallet={() => setShowWallet(true)}
+        onOpenProfile={() => setShowProfile(true)}
       />
 
       {activeTab === 'dashboard' ? (
         <div className="flex-1">
-          <EscrowDashboard />
+          <EscrowDashboard onBackHome={() => setActiveTab('market')} />
         </div>
       ) : (
         <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8">
+          {/* Glow Gold Hero Banner */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -76,15 +91,9 @@ export default function App() {
             className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-amber-50/95 to-orange-100/70 dark:from-slate-950 dark:via-stone-900 dark:to-amber-950 text-slate-900 dark:text-white p-6 sm:p-8 md:p-10 mb-7 sm:mb-8 border border-amber-300/80 dark:border-amber-500/30 gold-glow transition-colors duration-300"
           >
             <div className="relative z-10 max-w-2xl">
-              <motion.div
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.15 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 dark:bg-amber-400/15 backdrop-blur-md border border-amber-300 dark:border-amber-400/35 text-amber-900 dark:text-amber-300 text-[11px] sm:text-xs font-bold mb-4 shadow-xs"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" />
-                <span>Gemini Vision Graded • Gold-Standard Escrow</span>
-              </motion.div>
+              <div className="inline-flex items-center px-3 py-1 rounded-full bg-amber-100/90 dark:bg-amber-400/15 backdrop-blur-md border border-amber-300 dark:border-amber-400/35 text-amber-900 dark:text-amber-300 text-[11px] sm:text-xs font-bold mb-4">
+                Gemini Vision Graded • Escrow Protected Marketplace
+              </div>
 
               <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15] mb-3 text-slate-900 dark:text-white">
                 Pre-Owned Creator Gear,{' '}
@@ -98,11 +107,11 @@ export default function App() {
               </p>
 
               <div className="flex flex-wrap gap-2.5 sm:gap-3 text-[11px] sm:text-xs font-semibold">
-                <span className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/85 dark:bg-white/5 backdrop-blur-sm border border-amber-300/80 dark:border-amber-400/20 text-slate-800 dark:text-amber-100 shadow-xs">
+                <span className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/85 dark:bg-white/5 backdrop-blur-sm border border-amber-300/80 dark:border-amber-400/20 text-slate-800 dark:text-amber-100">
                   <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" /> Objective AI Condition Grade
                 </span>
-                <span className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/85 dark:bg-white/5 backdrop-blur-sm border border-amber-300/80 dark:border-amber-400/20 text-slate-800 dark:text-amber-100 shadow-xs">
-                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" /> 100% Escrow Held Until Delivery
+                <span className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/85 dark:bg-white/5 backdrop-blur-sm border border-amber-300/80 dark:border-amber-400/20 text-slate-800 dark:text-amber-100">
+                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" /> Escrow Held Until Delivery
                 </span>
               </div>
             </div>
@@ -115,13 +124,15 @@ export default function App() {
             <div className="pointer-events-none absolute right-24 -bottom-24 w-72 h-72 rounded-full bg-yellow-400/35 dark:bg-yellow-600/25 blur-3xl" />
           </motion.div>
 
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 mb-6">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {/* Row-Wise Category Filter, Search & AI Grade Rank Selection */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-6">
+            {/* Category Pills Row */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 shrink-0">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setCategory(cat)}
-                  className={`relative px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  className={`relative px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                     category === cat
                       ? 'text-slate-950'
                       : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-amber-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
@@ -139,28 +150,30 @@ export default function App() {
               ))}
             </div>
 
-            <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2.5">
-              <div className="relative flex-1 sm:w-64">
+            {/* Search Input & AI Grade Rank Selector Row */}
+            <div className="flex flex-row items-center gap-2.5 w-full xl:w-auto">
+              <div className="relative flex-1 xl:w-64">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search iPhone, Sony, MacBook..."
-                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                  placeholder="e.g., iPhone 15 Pro, Sony A7 IV"
+                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
                 />
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs shrink-0">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 <select
                   value={grade}
                   onChange={(e) => setGrade(e.target.value)}
-                  className="w-full bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+                  aria-label="Filter by AI Grade"
+                  className="bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g} className="dark:bg-slate-900">
-                      {g === 'All' ? 'All AI Grades' : `Grade: ${g}`}
+                      {g === 'All' ? 'All AI Grades' : `Rank: ${g}`}
                     </option>
                   ))}
                 </select>
@@ -168,6 +181,7 @@ export default function App() {
             </div>
           </div>
 
+          {/* Responsive Product Grid */}
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
               {[1, 2, 3].map((skeleton) => (
@@ -221,7 +235,7 @@ export default function App() {
                           {aiGrade}
                         </span>
                         <span className="absolute bottom-3 right-3 px-2.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-950/85 backdrop-blur-md text-[11px] font-semibold text-slate-800 dark:text-amber-200 border border-amber-200/70 dark:border-amber-500/20">
-                          {item.verificationPassport?.confidenceScore}% AI Verified
+                          {item.verificationPassport?.confidenceScore}% Verified
                         </span>
                       </div>
 
@@ -259,17 +273,33 @@ export default function App() {
         </main>
       )}
 
-      <footer className="border-t border-amber-200/60 dark:border-slate-800/80 bg-white/70 dark:bg-slate-950/70 py-5 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">
-            VeriGear • AI-Verified Re-Commerce & Escrow Vault
-          </span>
-          <span>Powered by Gemini Vision & Zero-Scam Escrow Protection</span>
-        </div>
-      </footer>
+      {/* Complete Professional Footer */}
+      <Footer
+        setActiveTab={setActiveTab}
+        setCategory={setCategory}
+        onOpenWallet={() => setShowWallet(true)}
+        onOpenCreate={() => setShowCreate(true)}
+        onOpenAuth={() => setShowAuth(true)}
+        user={user}
+      />
 
+      {/* Modals */}
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
       {showWallet && <WalletModal onClose={() => setShowWallet(false)} />}
+      {showProfile && (
+        <ProfileModal
+          onClose={() => setShowProfile(false)}
+          onOpenWallet={() => setShowWallet(true)}
+          onOpenOrders={() => setActiveTab('dashboard')}
+          onRequestSignOut={() => setShowSignOutConfirm(true)}
+        />
+      )}
+      {showSignOutConfirm && (
+        <ConfirmSignOutModal
+          onConfirm={handleConfirmLogout}
+          onCancel={() => setShowSignOutConfirm(false)}
+        />
+      )}
       {showCreate && (
         <CreateListingModal
           onClose={() => setShowCreate(false)}

@@ -2,9 +2,51 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>client</title>
+    <title>VeriGear — AI-Verified P2P Electronics & Escrow Marketplace</title>
+    <meta
+      name="description"
+      content="Buy and sell pre-owned smartphones, laptops, cameras, and creator gear with Gemini Vision Digital Authenticity Passports and milestone escrow protection."
+    />
+    <link id="app-favicon" rel="icon" type="image/png" href="/verigear-light.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        const savedTheme = localStorage.getItem('verigear-theme');
+        const isDark = savedTheme === 'dark';
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+
+        const logoSrc = isDark ? '/verigear-dark.png' : '/verigear-light.png';
+        const fav = document.getElementById('app-favicon');
+        if (fav) {
+          const img = new Image();
+          img.onload = function () {
+            const size = 64;
+            const zoom = 1.38;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              const drawSize = size * zoom;
+              const offset = (size - drawSize) / 2;
+              ctx.drawImage(img, offset, offset, drawSize, drawSize);
+              fav.href = canvas.toDataURL('image/png');
+            }
+          };
+          img.src = logoSrc;
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

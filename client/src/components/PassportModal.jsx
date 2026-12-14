@@ -49,31 +49,32 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 dark:bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 dark:bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.94, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 20 }}
           transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-          className="w-full max-w-4xl rounded-3xl bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-500/25 overflow-hidden shadow-2xl gold-glow my-auto max-h-[92vh] flex flex-col"
+          className="w-full max-w-4xl rounded-3xl glass-gold-modal overflow-hidden my-auto max-h-[92vh] flex flex-col"
         >
           {/* Sticky Modal Header */}
-          <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-amber-100 dark:border-slate-800 bg-amber-50/50 dark:bg-slate-950 shrink-0">
+          <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-amber-300/40 dark:border-amber-500/20 shrink-0">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 shrink-0">
+              <div className="p-1.5 rounded-lg bg-amber-200/80 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
                 Digital Authenticity Passport
               </span>
-              <span className="hidden xs:inline-block text-xs font-mono px-2 py-0.5 rounded-md bg-amber-100/70 dark:bg-slate-800 text-amber-900 dark:text-amber-300">
+              <span className="hidden xs:inline-block text-xs font-mono px-2 py-0.5 rounded-md bg-white/70 dark:bg-black/30 text-amber-900 dark:text-amber-300 border border-amber-300/50 dark:border-amber-500/20">
                 #{listing._id.slice(-8).toUpperCase()}
               </span>
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+              aria-label="Close Passport"
+              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-amber-200/40 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -83,7 +84,7 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 p-4 sm:p-6 overflow-y-auto">
             {/* Gallery Column */}
             <div>
-              <div className="aspect-[4/3] sm:aspect-square rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-3 relative">
+              <div className="aspect-[4/3] sm:aspect-square rounded-2xl overflow-hidden bg-white/80 dark:bg-slate-950 border border-amber-300/60 dark:border-amber-500/25 mb-3 relative">
                 <motion.img
                   key={selectedImg}
                   initial={{ opacity: 0.6, scale: 0.98 }}
@@ -93,7 +94,7 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
                   alt={listing.title}
                   className="w-full h-full object-cover"
                 />
-                <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-[11px] font-semibold text-slate-800 dark:text-amber-200 border border-amber-200/80 dark:border-amber-500/20">
+                <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-[11px] font-semibold text-slate-800 dark:text-amber-200 border border-amber-300/70 dark:border-amber-500/25">
                   Angle {selectedImg + 1} / {listing.images.length}
                 </span>
               </div>
@@ -106,7 +107,7 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
                     className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 shrink-0 transition cursor-pointer ${
                       selectedImg === idx
                         ? 'border-amber-500 scale-105 shadow-sm'
-                        : 'border-slate-200 dark:border-slate-800 opacity-65 hover:opacity-100'
+                        : 'border-amber-200/60 dark:border-slate-800 opacity-65 hover:opacity-100'
                     }`}
                   >
                     <img src={img.url} alt="" className="w-full h-full object-cover" />
@@ -119,10 +120,10 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
             <div className="flex flex-col justify-between space-y-5">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                     {listing.category}
                   </span>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100/80 text-amber-900 border border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/80 dark:bg-black/35 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
                     AI Grade: {passport.aiGrade} • {passport.confidenceScore}% Match
                   </span>
                 </div>
@@ -130,25 +131,25 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mb-1">
                   {listing.title}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
                   AI Verified Model:{' '}
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {listing.modelName}
                   </span>
                 </p>
 
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-amber-50/80 to-slate-50 dark:from-slate-950 dark:to-amber-950/20 border border-amber-200/80 dark:border-amber-500/20 mb-4">
-                  <p className="text-xs font-bold text-slate-800 dark:text-amber-200 mb-1 flex items-center gap-1.5">
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-white/75 dark:bg-black/30 border border-amber-300/60 dark:border-amber-500/20 mb-4">
+                  <p className="text-xs font-bold text-slate-900 dark:text-amber-200 mb-1 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                     Gemini Vision Inspection Report
                   </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                     {passport.inspectorSummary}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                  <div className="p-3 rounded-xl bg-white/75 dark:bg-black/30 border border-amber-300/60 dark:border-amber-500/20">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                       <BatteryCharging className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       <span>Health / Metric</span>
@@ -157,19 +158,19 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
                       {passport.deviceMetrics?.batteryHealth}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                  <div className="p-3 rounded-xl bg-white/75 dark:bg-black/30 border border-amber-300/60 dark:border-amber-500/20">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                       <Fingerprint className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       <span>Serial / IMEI Hash</span>
                     </div>
-                    <p className="text-xs font-mono font-semibold text-amber-700 dark:text-amber-300 truncate">
+                    <p className="text-xs font-mono font-semibold text-amber-800 dark:text-amber-300 truncate">
                       {listing.serialNumberHash.slice(0, 14)}...
                     </p>
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-300 mb-2">
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                     AI Cosmetic Condition Checklist
                   </p>
                   <div className="space-y-1.5">
@@ -188,19 +189,19 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
               </div>
 
               {/* Escrow Checkout Footer */}
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <div className="pt-4 border-t border-amber-300/40 dark:border-amber-500/20">
                 {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400 mb-2">{error}</p>}
 
                 <div className="flex items-baseline justify-between gap-2 mb-3">
                   <div>
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                       Escrow Protected Total
                     </p>
                     <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                       ₹{formatINR(listing.price, false)}
                     </p>
                   </div>
-                  <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-200/60 dark:border-slate-700 truncate max-w-[150px]">
+                  <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white/80 dark:bg-black/30 text-amber-900 dark:text-amber-200 border border-amber-300/60 dark:border-amber-500/25 truncate max-w-[160px]">
                     Seller: {listing.seller?.name}
                   </span>
                 </div>
@@ -221,8 +222,8 @@ export default function PassportModal({ listing, onClose, onPurchaseSuccess, onR
                       : 'Buy Safely with Gold Escrow'}
                   </span>
                 </motion.button>
-                <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 mt-2">
-                  100% Buyer Protection • Funds release only after you verify delivery.
+                <p className="text-[11px] text-center text-slate-600 dark:text-slate-400 mt-2">
+                  Buyer Protection • Funds release only after you verify delivery.
                 </p>
               </div>
             </div>

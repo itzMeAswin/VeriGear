@@ -16,49 +16,83 @@ const formatUser = (user) => ({
   name: user.name,
   email: user.email,
   avatar: user.avatar,
-  demoWalletBalance: Number(user.demoWalletBalance.toFixed(2)),
+  demoWalletBalance: Math.max(0, Number(Number(user.demoWalletBalance || 0).toFixed(2))),
   sellerProfile: user.sellerProfile,
+  createdAt: user.createdAt,
 });
 
-// POST /api/auth/register
+// POST /api/auth/register (Explicit Sign Up)
 router.post('/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
-      return res.status(400).json({ message: 'Name, email, and password are required' });
+      return res.status(400).json({ message: 'Full name, email, and password are required.' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
     }
 
-    const exists = await User.findOne({ email: email.toLowerCase() });
-    if (exists) return res.status(400).json({ message: 'Email already registered' });
+    const exists = await User.findOne({ email: email.toLowerCase().trim() });
+    if (exists) {
+      return res.status(409).json({
+        code: 'ALREADY_EXISTS',
+        message: 'An account with this email already exists. Please Sign In instead.',
+      });
+    }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashedPassword });
+    const user = await User.create({
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      password: hashedPassword,
+      demoWalletBalance: 0,
+    });
+
     res.status(201).json({ token: generateToken(user), user: formatUser(user) });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// POST /api/auth/login
+// POST /api/auth/login (Explicit Sign In)
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email: email?.toLowerCase() });
-    if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required.' });
     }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    if (!user) {
+      return res.status(404).json({
+        code: 'USER_NOT_FOUND',
+        message: 'No account found with this email. Please Sign Up first.',
+      });
+    }
+
+    if (!user.password) {
+      return res.status(400).json({
+        message: 'This account was registered with Google. Please Sign In using Google.',
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Incorrect password. Please try again.' });
+    }
+
     res.json({ token: generateToken(user), user: formatUser(user) });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// POST /api/auth/google
+// POST /api/auth/google (Strict Mode: 'signup' vs 'signin')
 router.post('/google', async (req, res) => {
   try {
-    const { credential } = req.body;
+    const { credential, mode } = req.body;
     if (!credential) {
-      return res.status(400).json({ message: 'Google credential token is required' });
+      return res.status(400).json({ message: 'Google credential token is required.' });
     }
 
     const ticket = await googleClient.verifyIdToken({
@@ -67,49 +101,42 @@ router.post('/google', async (req, res) => {
     });
     const payload = ticket.getPayload();
     const { sub: googleId, email, name, picture } = payload;
+    const normalizedEmail = email.toLowerCase().trim();
 
-    let user = await User.findOne({ email: email.toLowerCase() });
+    let user = await User.findOne({ email: normalizedEmail });
 
-    if (!user) {
-      user = await User.create({
-        name,
-        email: email.toLowerCase(),
-        googleId,
-        avatar: picture || '',
-      });
-    } else {
+    if (mode === 'signin') {
+      if (!user) {
+        return res.status(404).json({
+          code: 'USER_NOT_FOUND',
+          message: 'No VeriGear account found for this Google email. Please Sign Up first.',
+        });
+      }
       if (!user.googleId) user.googleId = googleId;
       if (!user.avatar && picture) user.avatar = picture;
       await user.save();
+      return res.json({ token: generateToken(user), user: formatUser(user) });
     }
 
-    res.json({ token: generateToken(user), user: formatUser(user) });
-  } catch (err) {
-    res.status(401).json({ message: 'Google Sign-In verification failed', error: err.message });
-  }
-});
-
-// PATCH /api/auth/wallet/topup
-router.patch('/wallet/topup', protect, async (req, res) => {
-  try {
-    const { amount, action } = req.body;
-    const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    if (action === 'reset') {
-      user.demoWalletBalance = 100000;
-    } else {
-      const parsed = Number(amount);
-      if (isNaN(parsed) || parsed <= 0 || parsed > 1000000) {
-        return res.status(400).json({ message: 'Enter a valid amount between ₹0.01 and ₹10,00,000' });
-      }
-      user.demoWalletBalance = Number((user.demoWalletBalance + parsed).toFixed(2));
+    // Default or explicit 'signup' mode
+    if (user) {
+      return res.status(409).json({
+        code: 'ALREADY_EXISTS',
+        message: 'This Google account is already registered. Please Sign In instead.',
+      });
     }
 
-    await user.save();
-    res.json({ user: formatUser(user) });
+    user = await User.create({
+      name: name || normalizedEmail.split('@')[0],
+      email: normalizedEmail,
+      googleId,
+      avatar: picture || '',
+      demoWalletBalance: 0,
+    });
+
+    res.status(201).json({ token: generateToken(user), user: formatUser(user) });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(401).json({ message: 'Google verification failed.', error: err.message });
   }
 });
 
@@ -118,7 +145,7 @@ router.patch('/verify-seller', protect, async (req, res) => {
   try {
     const { upiId } = req.body;
     if (!upiId || !upiId.includes('@')) {
-      return res.status(400).json({ message: 'Enter a valid UPI ID (e.g. name@okicici)' });
+      return res.status(400).json({ message: 'Enter a valid UPI ID (e.g., rohit.kumar@okicici)' });
     }
 
     const user = await User.findByIdAndUpdate(

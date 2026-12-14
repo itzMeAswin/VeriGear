@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleLogin } from '@react-oauth/google';
-import { X, ShieldCheck, Sparkles } from 'lucide-react';
+import { X, ShieldCheck } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
 export default function AuthModal({ onClose }) {
-  const [isLogin, setIsLogin] = useState(true);
+  // Default to Sign Up (isLogin = false) so new visitors register first
+  const [isLogin, setIsLogin] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,7 +25,11 @@ export default function AuthModal({ onClose }) {
       login(data.token, data.user);
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Authentication failed');
+      const code = err.response?.data?.code;
+      const msg = err.response?.data?.message || 'Authentication failed';
+      setError(msg);
+      if (code === 'USER_NOT_FOUND') setIsLogin(false);
+      if (code === 'ALREADY_EXISTS') setIsLogin(true);
     } finally {
       setLoading(false);
     }
@@ -36,11 +41,16 @@ export default function AuthModal({ onClose }) {
     try {
       const { data } = await api.post('/auth/google', {
         credential: credentialResponse.credential,
+        mode: isLogin ? 'signin' : 'signup',
       });
       login(data.token, data.user);
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Google authentication failed');
+      const code = err.response?.data?.code;
+      const msg = err.response?.data?.message || 'Google authentication failed';
+      setError(msg);
+      if (code === 'USER_NOT_FOUND') setIsLogin(false);
+      if (code === 'ALREADY_EXISTS') setIsLogin(true);
     } finally {
       setLoading(false);
     }
@@ -59,41 +69,45 @@ export default function AuthModal({ onClose }) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.93, y: 18 }}
           transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-          className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-500/25 p-5 sm:p-7 shadow-2xl gold-glow"
+          className="w-full max-w-md rounded-3xl glass-gold-modal p-5 sm:p-7 my-auto"
         >
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400">
+              <div className="p-2 rounded-xl bg-amber-200/80 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="font-bold text-slate-900 dark:text-white text-base">
-                  {isLogin ? 'Welcome Back to VeriGear' : 'Create Unified Account'}
+                  {isLogin ? 'Sign In to VeriGear' : 'Create Your VeriGear Account'}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  One golden vault for buying & selling
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {isLogin
+                    ? 'Access your verified listings and escrow vault'
+                    : 'New to VeriGear? Sign up to start buying & selling'}
                 </p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              aria-label="Close"
+              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-amber-200/40 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-medium">
+            <div className="mb-4 p-3 rounded-xl bg-rose-50/95 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
               {error}
             </div>
           )}
 
-          {/* Google Sign-In / Sign-Up Button */}
+          {/* Google Sign-Up / Sign-In Button */}
           <div className="flex justify-center mb-4">
             <GoogleLogin
+              key={isLogin ? 'google-signin' : 'google-signup'}
               onSuccess={handleGoogleSuccess}
-              onError={() => setError('Google Sign-In popup closed or failed')}
+              onError={() => setError('Google authentication popup closed or failed.')}
               theme={theme === 'dark' ? 'filled_black' : 'outline'}
               shape="pill"
               size="large"
@@ -103,17 +117,17 @@ export default function AuthModal({ onClose }) {
           </div>
 
           <div className="relative my-4 flex items-center">
-            <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
-            <span className="mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              or continue with email
+            <div className="flex-grow border-t border-amber-300/60 dark:border-amber-500/20" />
+            <span className="mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              or {isLogin ? 'sign in' : 'sign up'} with email
             </span>
-            <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+            <div className="flex-grow border-t border-amber-300/60 dark:border-amber-500/20" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {!isLogin && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
                   Full Name
                 </label>
                 <input
@@ -121,14 +135,14 @@ export default function AuthModal({ onClose }) {
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Aswin G"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition"
+                  placeholder="e.g., Rahul Sharma"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/80 dark:bg-slate-950/80 border border-amber-300/70 dark:border-amber-500/25 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
                 Email Address
               </label>
               <input
@@ -136,31 +150,25 @@ export default function AuthModal({ onClose }) {
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="you@example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition"
+                placeholder="e.g., rahul.sharma@gmail.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/80 dark:bg-slate-950/80 border border-amber-300/70 dark:border-amber-500/25 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
                 Password
               </label>
               <input
                 type="password"
                 required
+                minLength={6}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition"
+                placeholder="e.g., Minimum 6 characters"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/80 dark:bg-slate-950/80 border border-amber-300/70 dark:border-amber-500/25 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition"
               />
             </div>
-
-            {!isLogin && (
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 text-xs text-amber-900 dark:text-amber-300">
-                <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Includes ₹1,00,000.00 instant demo balance for testing Escrow checkout.</span>
-              </div>
-            )}
 
             <motion.button
               whileHover={{ scale: 1.01 }}
@@ -169,17 +177,21 @@ export default function AuthModal({ onClose }) {
               disabled={loading}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm gold-glow transition cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Authenticating...' : isLogin ? 'Sign In' : 'Create Free Account'}
+              {loading ? 'Verifying...' : isLogin ? 'Sign In' : 'Create Account'}
             </motion.button>
           </form>
 
-          <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
-            {isLogin ? "Don't have an account? " : 'Already have an account? '}
+          <p className="mt-5 text-center text-xs text-slate-600 dark:text-slate-300">
+            {isLogin ? 'New to VeriGear? ' : 'Already have an account? '}
             <button
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-amber-700 dark:text-amber-400 hover:underline font-bold cursor-pointer"
+              type="button"
+              onClick={() => {
+                setError('');
+                setIsLogin(!isLogin);
+              }}
+              className="text-amber-800 dark:text-amber-300 hover:underline font-bold cursor-pointer"
             >
-              {isLogin ? 'Register free' : 'Sign in'}
+              {isLogin ? 'Sign Up now' : 'Sign In here'}
             </button>
           </p>
         </motion.div>

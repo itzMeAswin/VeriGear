@@ -1,8 +1,12 @@
-const { GoogleGenAI, Type } = require('@google/genai');
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const { GoogleGenAI } = require('@google/genai');
 
 async function gradeDeviceCondition(files, declaredDetails) {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error('GEMINI_API_KEY is missing in server/.env');
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
   const imageParts = files.map((file) => ({
     inlineData: {
       data: file.buffer.toString('base64'),
@@ -25,36 +29,49 @@ async function gradeDeviceCondition(files, declaredDetails) {
        - "Fair": Heavy wear, deep scratches, or minor cosmetic damage.
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3.8-flash',
-    contents: [prompt, ...imageParts],
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          isAuthenticPhotoSet: { type: Type.BOOLEAN },
-          detectedModel: { type: Type.STRING },
-          aiGrade: { type: Type.STRING, enum: ['Mint', 'Grade A', 'Grade B', 'Fair'] },
-          confidenceScore: { type: Number },
-          serialVisibleInPhoto: { type: Type.BOOLEAN },
-          detectedFlaws: { type: Type.ARRAY, items: { type: Type.STRING } },
-          inspectorSummary: { type: Type.STRING },
-        },
-        required: [
-          'isAuthenticPhotoSet',
-          'detectedModel',
-          'aiGrade',
-          'confidenceScore',
-          'serialVisibleInPhoto',
-          'detectedFlaws',
-          'inspectorSummary',
-        ],
+  const config = {
+    responseMimeType: 'application/json',
+    responseSchema: {
+      type: 'OBJECT',
+      properties: {
+        isAuthenticPhotoSet: { type: 'BOOLEAN' },
+        detectedModel: { type: 'STRING' },
+        aiGrade: { type: 'STRING', enum: ['Mint', 'Grade A', 'Grade B', 'Fair'] },
+        confidenceScore: { type: 'NUMBER' },
+        serialVisibleInPhoto: { type: 'BOOLEAN' },
+        detectedFlaws: { type: 'ARRAY', items: { type: 'STRING' } },
+        inspectorSummary: { type: 'STRING' },
       },
+      required: [
+        'isAuthenticPhotoSet',
+        'detectedModel',
+        'aiGrade',
+        'confidenceScore',
+        'serialVisibleInPhoto',
+        'detectedFlaws',
+        'inspectorSummary',
+      ],
     },
-  });
+  };
 
-  return JSON.parse(response.text);
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  let lastError;
+
+  for (const model of modelsToTry) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [prompt, ...imageParts],
+        config,
+      });
+      return JSON.parse(response.text);
+    } catch (err) {
+      lastError = err;
+      console.warn(`Model ${model} failed:`, err.message);
+    }
+  }
+
+  throw lastError;
 }
 
 module.exports = { gradeDeviceCondition };
