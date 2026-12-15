@@ -209,6 +209,10 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
               {filteredListings.map((item, idx) => {
                 const aiGrade = item.verificationPassport?.aiGrade || 'Grade A';
+                const rawScore = Number(item.verificationPassport?.confidenceScore ?? 95);
+                const verifiedPercent =
+                  rawScore <= 1 ? Math.round(rawScore * 100) : Math.round(rawScore);
+
                 return (
                   <motion.div
                     key={item._id}
@@ -235,7 +239,7 @@ export default function App() {
                           {aiGrade}
                         </span>
                         <span className="absolute bottom-3 right-3 px-2.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-950/85 backdrop-blur-md text-[11px] font-semibold text-slate-800 dark:text-amber-200 border border-amber-200/70 dark:border-amber-500/20">
-                          {item.verificationPassport?.confidenceScore}% Verified
+                          {verifiedPercent}% Verified
                         </span>
                       </div>
 
