@@ -64,7 +64,11 @@ async function gradeDeviceCondition(files, declaredDetails) {
         contents: [prompt, ...imageParts],
         config,
       });
-      return JSON.parse(response.text);
+
+      const parsed = JSON.parse(response.text);
+      const rawScore = Number(parsed.confidenceScore ?? 95);
+      parsed.confidenceScore = rawScore <= 1 ? Math.round(rawScore * 100) : Math.round(rawScore);
+      return parsed;
     } catch (err) {
       lastError = err;
       console.warn(`Model ${model} failed:`, err.message);

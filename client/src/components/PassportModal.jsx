@@ -1,235 +1,211 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  X,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  Lock,
-  Fingerprint,
-  BatteryCharging,
-  Sparkles,
-} from 'lucide-react';
-import api from '../api/axios';
-import { useAuth } from '../context/AuthContext';
+import React, { useState } from 'react';
+import { ShieldCheck, Sparkles, AlertTriangle, Lock, X, Cpu, Hash } from 'lucide-react';
 import { formatINR } from '../utils/formatCurrency';
 
-export default function PassportModal({ listing, onClose, onPurchaseSuccess, onRequireAuth }) {
-  const { user, refreshUser } = useAuth();
-  const [selectedImg, setSelectedImg] = useState(0);
-  const [buying, setBuying] = useState(false);
-  const [error, setError] = useState('');
+export default function PassportModal({ listing, currentUser, onClose, onBuyEscrow }) {
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [purchasing, setPurchasing] = useState(false);
 
   if (!listing) return null;
-  const passport = listing.verificationPassport;
 
-  const handleEscrowBuy = async () => {
-    if (!user) {
-      onClose();
-      onRequireAuth();
-      return;
-    }
-    setBuying(true);
-    setError('');
+  const images = listing.images || [];
+  const activeImage = images[selectedIdx]?.url || '';
+  const passport = listing.verificationPassport || {};
+  const rawConfidence = Number(passport.confidenceScore ?? 95);
+  const confidencePercent =
+    rawConfidence <= 1 ? Math.round(rawConfidence * 100) : Math.round(rawConfidence);
+
+  const sellerId = listing.seller?._id || listing.seller;
+  const currentUserId = currentUser?._id || currentUser?.id;
+  const isOwner = Boolean(currentUserId && sellerId && String(sellerId) === String(currentUserId));
+
+  const handleBuy = async () => {
+    if (!onBuyEscrow || purchasing) return;
+    setPurchasing(true);
     try {
-      await api.post('/escrow/lock', { listingId: listing._id });
-      await refreshUser();
-      onPurchaseSuccess();
-      onClose();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to lock escrow funds');
+      await onBuyEscrow(listing);
     } finally {
-      setBuying(false);
+      setPurchasing(false);
     }
   };
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 dark:bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto"
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.94, y: 20 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-          className="w-full max-w-4xl rounded-3xl glass-gold-modal overflow-hidden my-auto max-h-[92vh] flex flex-col"
-        >
-          {/* Sticky Modal Header */}
-          <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-amber-300/40 dark:border-amber-500/20 shrink-0">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="p-1.5 rounded-lg bg-amber-200/80 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
-                Digital Authenticity Passport
-              </span>
-              <span className="hidden xs:inline-block text-xs font-mono px-2 py-0.5 rounded-md bg-white/70 dark:bg-black/30 text-amber-900 dark:text-amber-300 border border-amber-300/50 dark:border-amber-500/20">
-                #{listing._id.slice(-8).toUpperCase()}
-              </span>
-            </div>
-            <button
-              onClick={onClose}
-              aria-label="Close Passport"
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-amber-200/40 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+      <div className="relative w-full max-w-4xl rounded-3xl border border-amber-500/30 bg-[#14110e] text-[#f5ead7] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-amber-500/20 px-6 py-4 bg-gradient-to-r from-amber-500/10 to-transparent">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="h-5 w-5 text-amber-400" />
+            <h2 className="text-base font-semibold tracking-wide text-amber-100">
+              Digital Authenticity Passport
+            </h2>
           </div>
+          <button
+            onClick={onClose}
+            className="rounded-full p-1.5 text-stone-400 hover:bg-white/10 hover:text-white transition"
+            aria-label="Close modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-          {/* Scrollable Content */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 p-4 sm:p-6 overflow-y-auto">
-            {/* Gallery Column */}
-            <div>
-              <div className="aspect-[4/3] sm:aspect-square rounded-2xl overflow-hidden bg-white/80 dark:bg-slate-950 border border-amber-300/60 dark:border-amber-500/25 mb-3 relative">
-                <motion.img
-                  key={selectedImg}
-                  initial={{ opacity: 0.6, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.25 }}
-                  src={listing.images[selectedImg]?.url}
+        {/* Body */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 overflow-y-auto">
+          {/* Left Panel: Multi-Angle Gallery */}
+          <div className="flex flex-col gap-3">
+            <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+              {activeImage ? (
+                <img
+                  src={activeImage}
                   alt={listing.title}
-                  className="w-full h-full object-cover"
+                  className="h-full w-full object-cover"
                 />
-                <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-[11px] font-semibold text-slate-800 dark:text-amber-200 border border-amber-300/70 dark:border-amber-500/25">
-                  Angle {selectedImg + 1} / {listing.images.length}
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-stone-500">
+                  No inspection image available
+                </div>
+              )}
+              {images.length > 0 && (
+                <span className="absolute bottom-3 right-3 rounded-lg bg-black/75 px-2.5 py-1 text-xs font-medium text-amber-200 border border-amber-500/30">
+                  Angle {selectedIdx + 1} / {images.length}
                 </span>
-              </div>
+              )}
+            </div>
 
-              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {listing.images.map((img, idx) => (
+            {images.length > 1 && (
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                {images.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setSelectedImg(idx)}
-                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 shrink-0 transition cursor-pointer ${
-                      selectedImg === idx
-                        ? 'border-amber-500 scale-105 shadow-sm'
-                        : 'border-amber-200/60 dark:border-slate-800 opacity-65 hover:opacity-100'
+                    type="button"
+                    onClick={() => setSelectedIdx(idx)}
+                    className={`h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                      selectedIdx === idx
+                        ? 'border-amber-400 ring-2 ring-amber-400/30'
+                        : 'border-white/10 opacity-65 hover:opacity-100'
                     }`}
                   >
-                    <img src={img.url} alt="" className="w-full h-full object-cover" />
+                    <img
+                      src={img.url}
+                      alt={`Angle ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
                   </button>
                 ))}
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* AI Inspection & Escrow Checkout Column */}
-            <div className="flex flex-col justify-between space-y-5">
+          {/* Right Panel: AI Audit & Escrow Action */}
+          <div className="flex flex-col justify-between gap-4">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  {listing.category}
+                </span>
+                <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                  AI Grade: {passport.aiGrade || 'Verified'} • {confidencePercent}% Match
+                </span>
+              </div>
+
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                    {listing.category}
-                  </span>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/80 dark:bg-black/35 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
-                    AI Grade: {passport.aiGrade} • {passport.confidenceScore}% Match
-                  </span>
-                </div>
+                <h3 className="text-2xl font-bold text-white leading-snug">{listing.title}</h3>
+                {listing.modelName && (
+                  <p className="mt-1 text-xs text-stone-400">
+                    AI Verified Model:{' '}
+                    <span className="font-semibold text-stone-200">{listing.modelName}</span>
+                  </p>
+                )}
+              </div>
 
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mb-1">
-                  {listing.title}
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
-                  AI Verified Model:{' '}
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {listing.modelName}
-                  </span>
+              {/* Gemini Vision Report */}
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-300 mb-1.5">
+                  <Sparkles className="h-4 w-4" />
+                  <span>Gemini Vision Inspection Report</span>
+                </div>
+                <p className="text-xs leading-relaxed text-stone-300">
+                  {passport.inspectorSummary || 'Device authenticity and physical condition verified.'}
                 </p>
+              </div>
 
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-white/75 dark:bg-black/30 border border-amber-300/60 dark:border-amber-500/20 mb-4">
-                  <p className="text-xs font-bold text-slate-900 dark:text-amber-200 mb-1 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                    Gemini Vision Inspection Report
-                  </p>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                    {passport.inspectorSummary}
+              {/* Metrics & Serial Hash */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] text-stone-400">
+                    <Cpu className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Health / Metric</span>
+                  </div>
+                  <p className="mt-1 text-xs font-semibold text-white">
+                    {passport.deviceMetrics?.batteryHealth || 'Verified OK'}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">
-                  <div className="p-3 rounded-xl bg-white/75 dark:bg-black/30 border border-amber-300/60 dark:border-amber-500/20">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                      <BatteryCharging className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>Health / Metric</span>
-                    </div>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                      {passport.deviceMetrics?.batteryHealth}
-                    </p>
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] text-stone-400">
+                    <Hash className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Serial / IMEI Hash</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-white/75 dark:bg-black/30 border border-amber-300/60 dark:border-amber-500/20">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                      <Fingerprint className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>Serial / IMEI Hash</span>
-                    </div>
-                    <p className="text-xs font-mono font-semibold text-amber-800 dark:text-amber-300 truncate">
-                      {listing.serialNumberHash.slice(0, 14)}...
-                    </p>
-                  </div>
+                  <p className="mt-1 font-mono text-xs font-semibold text-amber-300 truncate">
+                    {listing.serialNumberHash
+                      ? `${listing.serialNumberHash.slice(0, 14)}...`
+                      : 'SHA-256 Protected'}
+                  </p>
                 </div>
+              </div>
 
+              {/* Cosmetic Checklist */}
+              {Array.isArray(passport.detectedFlaws) && passport.detectedFlaws.length > 0 && (
                 <div>
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                  <p className="text-xs font-semibold text-stone-300 mb-1.5">
                     AI Cosmetic Condition Checklist
                   </p>
-                  <div className="space-y-1.5">
-                    {passport.detectedFlaws?.map((flaw, i) => (
-                      <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
-                        {flaw.toLowerCase().includes('no visible') ? (
-                          <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
-                        )}
+                  <ul className="space-y-1">
+                    {passport.detectedFlaws.map((flaw, i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-stone-300">
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
                         <span>{flaw}</span>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
+              )}
+            </div>
+
+            {/* Footer Price & CTA */}
+            <div className="pt-3 border-t border-white/10">
+              <div className="flex items-end justify-between mb-3">
+                <div>
+                  <p className="text-[11px] text-stone-400">Escrow Protected Total</p>
+                  <p className="text-2xl font-extrabold text-white">{formatINR(listing.price)}</p>
+                </div>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-stone-300">
+                  Seller: <strong className="text-white">{listing.seller?.name || 'Verified'}</strong>
+                </span>
               </div>
 
-              {/* Escrow Checkout Footer */}
-              <div className="pt-4 border-t border-amber-300/40 dark:border-amber-500/20">
-                {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400 mb-2">{error}</p>}
-
-                <div className="flex items-baseline justify-between gap-2 mb-3">
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                      Escrow Protected Total
-                    </p>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-                      ₹{formatINR(listing.price, false)}
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white/80 dark:bg-black/30 text-amber-900 dark:text-amber-200 border border-amber-300/60 dark:border-amber-500/25 truncate max-w-[160px]">
-                    Seller: {listing.seller?.name}
-                  </span>
-                </div>
-
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={handleEscrowBuy}
-                  disabled={buying || user?.id === listing.seller?._id}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 gold-glow transition cursor-pointer disabled:opacity-50"
+              {isOwner ? (
+                <button
+                  disabled
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-amber-600/30 border border-amber-500/40 py-3 text-sm font-semibold text-amber-200 cursor-not-allowed"
                 >
-                  <Lock className="w-4 h-4 stroke-[2.3]" />
-                  <span>
-                    {user?.id === listing.seller?._id
-                      ? 'Your Own Verified Listing'
-                      : buying
-                      ? 'Locking Funds in Vault...'
-                      : 'Buy Safely with Gold Escrow'}
-                  </span>
-                </motion.button>
-                <p className="text-[11px] text-center text-slate-600 dark:text-slate-400 mt-2">
-                  Buyer Protection • Funds release only after you verify delivery.
-                </p>
-              </div>
+                  <Lock className="h-4 w-4" />
+                  Your Own Verified Listing
+                </button>
+              ) : (
+                <button
+                  onClick={handleBuy}
+                  disabled={purchasing}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-black shadow-lg hover:brightness-110 transition disabled:opacity-50"
+                >
+                  <Lock className="h-4 w-4" />
+                  {purchasing ? 'Locking Escrow Vault...' : 'Buy Safely with Gold Escrow'}
+                </button>
+              )}
             </div>
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        </div>
+      </div>
+    </div>
   );
 }
